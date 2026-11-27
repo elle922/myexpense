@@ -245,6 +245,12 @@ const tipoCls = t => isIn(t) ? "ENTRATA" : t.tipo;
 const mn = t => parseInt(t.mese,10);
 const pct = v => (v>=10 ? v.toFixed(0) : v.toFixed(1)).replace(".",",")+"%";
 const sgn = n => (n>0?"+":n<0?"−":"")+eur(Math.abs(n));
+const GIORNO_CAMBIO_MESE = 26; // stessa regola dello script: dal 26 in poi si conta nel mese successivo
+const competenzaOggi = () => {
+  const n = new Date(); let a = n.getFullYear(), m = n.getMonth()+1;
+  if(n.getDate() >= GIORNO_CAMBIO_MESE){ m++; if(m>12){ m = 1; a++; } }
+  return {a, m};
+};
 let dati = [], A = 0, M = 0, abbonamentiList = [];
 const C = new Set();
 
@@ -264,10 +270,14 @@ async function carica(){
 
 // ===== HOME =====
 function selHome(){
-  const anni = [...new Set(dati.map(t=>t.anno))].sort((a,b)=>b-a);
+  const anni = [...new Set(dati.map(t=>t.anno))];
+  if(A && !anni.includes(A)) anni.push(A);
+  anni.sort((a,b)=>b-a);
   $("hAnno").innerHTML = anni.map(a=>'<option>'+a+'</option>').join("");
   $("hAnno").value = A;
-  const ms = [...new Set(dati.filter(t=>t.anno===A).map(mn))].sort((a,b)=>a-b);
+  const ms = [...new Set(dati.filter(t=>t.anno===A).map(mn))];
+  if(M && !ms.includes(M)) ms.push(M);
+  ms.sort((a,b)=>a-b);
   $("mese").innerHTML = '<option value="0">Tutto l’anno</option>'+ms.map(m=>'<option value="'+m+'">'+cap(MESI[m-1])+'</option>').join("");
   $("mese").value = M;
 }
@@ -320,11 +330,10 @@ async function popola(forza){
   const anni = [...new Set(dati.map(t=>t.anno))].sort((a,b)=>b-a);
   if(forza){ A = +forza.slice(0,4); M = +forza.slice(5); C.clear(); }
   else if(!A || !anni.includes(A)){
-    const n = new Date();
-    A = anni.includes(n.getFullYear()) ? n.getFullYear() : (anni[0]||0);
-    M = dati.some(t=>t.anno===A&&mn(t)===n.getMonth()+1) ? n.getMonth()+1 : 0;
+    const d0 = competenzaOggi(); A = d0.a; M = d0.m;
   }
-  if(M && !dati.some(t=>t.anno===A&&mn(t)===M)) M = 0;
+  const dd = competenzaOggi();
+  if(M && !(A===dd.a && M===dd.m) && !dati.some(t=>t.anno===A&&mn(t)===M)) M = 0;
   selHome(); render(); popolaReport(); popolaAnnuale(); caricaAbbonamenti();
 }
 
