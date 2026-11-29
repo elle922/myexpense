@@ -109,6 +109,13 @@ h2{font-size:15px;color:var(--mu);font-weight:700;margin:0 4px 10px;display:flex
   .sh{border-radius:26px;max-width:520px;max-height:90%}
   .chip,.seg button,.act button,select{cursor:pointer}
 }
+.bud-h{display:flex;justify-content:space-between;align-items:center;color:var(--mu);font-size:13px;font-weight:600}
+.bud-h button{border:0;background:none;color:var(--mu);font-size:12.5px;font-weight:600;font-family:inherit;text-decoration:underline;cursor:pointer}
+.bud .big{font-size:20px;font-weight:700;margin-top:10px;letter-spacing:-.4px}
+.bud .big span{color:var(--mu);font-size:14px;font-weight:600}
+.bpb{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:12px 0 8px}
+.bpb i{display:block;height:100%;border-radius:99px}
+.bud .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mu)}
 </style>
 </head>
 <body>
@@ -124,6 +131,7 @@ h2{font-size:15px;color:var(--mu);font-weight:700;margin:0 4px 10px;display:flex
     <div class="box in"><small>Totale entrata</small><b id="tIn">€ 0,00</b></div>
     <div class="box sal"><small>Saldo</small><b id="tSal">€ 0,00</b></div>
   </section>
+  <div class="box bud" id="bud" style="margin-bottom:24px"></div>
   <h2><span>Transazioni</span><span id="n"></span></h2>
   <div id="lista"><div class="msg">Caricamento…</div></div>
 </div>
@@ -203,6 +211,13 @@ h2{font-size:15px;color:var(--mu);font-weight:700;margin:0 4px 10px;display:flex
   <label for="sDesc">Descrizione (es. Carta di credito, Rata auto, Netflix)</label><input id="sDesc">
   <div id="sErr" style="color:var(--out);font-size:13px;margin-top:10px;min-height:1em"></div>
   <div class="act"><button id="sAnnulla" style="background:var(--soft);color:var(--tx)">Annulla</button><button id="sSalva" style="background:var(--ac);color:var(--onac)">Salva</button></div>
+</div></div>
+
+<div class="ov" id="ovBud"><div class="sh">
+  <h3>Obiettivo di risparmio</h3>
+  <label for="bPct">Risparmio minimo (% delle entrate)</label><input id="bPct" inputmode="decimal" placeholder="20">
+  <div id="bErr" style="color:var(--out);font-size:13px;margin-top:10px;min-height:1em"></div>
+  <div class="act"><button id="bAnnulla" style="background:var(--soft);color:var(--tx)">Annulla</button><button id="bSalva" style="background:var(--ac);color:var(--onac)">Salva</button></div>
 </div></div>
 
 <div class="ov" id="cfgOv"><div class="sh">
@@ -306,6 +321,7 @@ function riga(t, sub){
 }
 function render(){
   const per = dati.filter(t=>t.anno===A && (!M||mn(t)===M));
+  renderBudget(per);
   const cats = CAT.SPESA;
   [...C].forEach(c=>{ if(!cats.includes(c)) C.delete(c); });
   $("chips").innerHTML = cats.map(c=>'<button class="chip'+(C.has(c)?' on':'')+'" data-c="'+esc(c)+'">'+icona(c)+' '+esc(c||"Senza categoria")+'</button>').join("");
@@ -677,6 +693,33 @@ document.querySelectorAll(".nav button").forEach(b => b.onclick = () => {
   if(b.dataset.p==="pSub") caricaAbbonamenti();
   window.scrollTo(0,0);
 });
+
+// ===== BUDGET (risparmio minimo sulle entrate) =====
+let SAV_PCT = 20;
+try{ const b0 = JSON.parse(localStorage.getItem("spese_budget")||"null"); if(b0 && b0.pct>=0 && b0.pct<100) SAV_PCT = b0.pct; }catch(e){}
+const pctN = v => String(v).replace(".",",")+"%";
+function renderBudget(per){
+  const sp = per.filter(t=>t.tipo==="SPESA").reduce((x,t)=>x+t.importo,0);
+  const en = per.filter(isIn).reduce((x,t)=>x+t.importo,0);
+  const head = '<div class="bud-h"><span>Budget</span><button id="budEdit">Obiettivo risparmio '+pctN(SAV_PCT)+'</button></div>';
+  if(!en){ $("bud").innerHTML = head+'<div class="row" style="margin-top:10px"><span>Nessuna entrata nel periodo: il budget si calcola sulle entrate.</span></div>'; return; }
+  const budget = en*(1-SAV_PCT/100), left = budget-sp, used = Math.min(100, sp/budget*100), rate = (en-sp)/en*100;
+  const col = sp>budget ? "var(--out)" : sp>budget*.8 ? "#f59e0b" : "var(--in)";
+  $("bud").innerHTML = head
+    + '<div class="big">'+eur(sp)+' <span>di '+eur(budget)+'</span></div>'
+    + '<div class="bpb"><i style="width:'+used.toFixed(1)+'%;background:'+col+'"></i></div>'
+    + '<div class="row"><span style="color:'+(left<0?"var(--out)":"var(--in)")+';font-weight:700">'+(left<0?"Sforato di "+eur(-left):"Restano "+eur(left))+'</span><span>Risparmio '+(rate<0?"−":"")+Math.abs(rate).toFixed(0)+'% · obiettivo ≥ '+pctN(SAV_PCT)+'</span></div>';
+}
+$("bud").onclick = e => { if(e.target.id==="budEdit"){ $("bPct").value = String(SAV_PCT).replace(".",","); $("bErr").textContent = ""; $("ovBud").classList.add("on"); } };
+$("bAnnulla").onclick = () => $("ovBud").classList.remove("on");
+$("ovBud").onclick = e => { if(e.target.id==="ovBud") $("ovBud").classList.remove("on"); };
+$("bSalva").onclick = () => {
+  const v = parseFloat($("bPct").value.replace(",","."));
+  if(!(v>=0 && v<100)){ $("bErr").textContent = "Inserisci un valore tra 0 e 99"; return; }
+  SAV_PCT = v;
+  try{ localStorage.setItem("spese_budget", JSON.stringify({pct:v})); }catch(e){}
+  $("ovBud").classList.remove("on"); render();
+};
 
 function avvia(){
   if(!SCRIPT_URL){ $("cfgOv").classList.add("on"); return; }
