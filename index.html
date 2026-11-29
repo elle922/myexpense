@@ -90,6 +90,25 @@ h2{font-size:15px;color:var(--mu);font-weight:700;margin:0 4px 10px;display:flex
 #err{color:var(--out);font-size:13px;margin-top:10px;min-height:1em}
 .badge-freq{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--tx);margin-right:4px}
 .badge-end{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:rgba(239,75,95,.12);color:var(--out);margin-top:4px}
+.cols{display:block}
+.tabm{margin-top:14px}
+@media (min-width:600px){.chips{flex-wrap:wrap;overflow:visible}}
+@media (min-width:600px) and (max-width:899px){body{max-width:720px}}
+@media (min-width:900px){
+  body{max-width:none;margin:0;padding:32px 40px 48px 216px}
+  #pHome,#pRep,#pAnn,#pSub{max-width:1040px}
+  .nav{top:0;right:auto;bottom:0;left:0;width:184px;flex-direction:column;justify-content:flex-start;gap:4px;padding:32px 12px;border-top:0;border-right:1px solid var(--line)}
+  .nav button{flex:none;max-width:none;flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;padding:11px 14px;border-radius:12px;cursor:pointer}
+  .nav button.on{background:var(--soft)}
+  .fab{right:40px;bottom:40px}
+  .tot{grid-template-columns:repeat(3,1fr)}
+  .sal{grid-column:auto}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  .tabm{margin-top:0}
+  .ov{align-items:center}
+  .sh{border-radius:26px;max-width:520px;max-height:90%}
+  .chip,.seg button,.act button,select{cursor:pointer}
+}
 </style>
 </head>
 <body>
@@ -527,7 +546,7 @@ function blocco(titolo, voci, cls){
 function rendiReport(){
   const a = Number($("rAnno").value), m = Number($("rMese").value);
   const tx = dati.filter(t=>t.anno===a && (!m || mn(t)===m));
-  $("rep").innerHTML = blocco("Spese per categoria", aggrCat(tx,t=>t.tipo==="SPESA"), "o") + blocco("Entrate per categoria", aggrCat(tx,isIn), "g");
+  $("rep").innerHTML = '<div class="cols"><div>'+blocco("Spese per categoria", aggrCat(tx,t=>t.tipo==="SPESA"), "o")+'</div><div>'+blocco("Entrate per categoria", aggrCat(tx,isIn), "g")+'</div></div>';
 }
 
 // ===== ANNUALE =====
@@ -571,16 +590,15 @@ function rendiAnnuale(){
   const a = Number($("aAnno").value), tx = dati.filter(t=>t.anno===a);
   const en = Array(12).fill(0), sp = Array(12).fill(0);
   tx.forEach(t=>{ const i = mn(t)-1; if(i<0||i>11) return; if(isIn(t)) en[i]+=t.importo; else if(t.tipo==="SPESA") sp[i]+=t.importo; });
-  let tab = '<div class="list" style="margin-top:14px"><table class="pv"><thead><tr><th>Mese</th><th>Entrate</th><th>Spese</th><th>Netto</th></tr></thead><tbody>';
+  let tab = '<div class="list tabm"><table class="pv"><thead><tr><th>Mese</th><th>Entrate</th><th>Spese</th><th>Netto</th></tr></thead><tbody>';
   for(let i=0;i<12;i++){
     const n = en[i]-sp[i], vuoto = !en[i] && !sp[i];
     tab += '<tr><td>'+cap(MESI[i]).slice(0,3)+'</td><td>'+(vuoto?"–":eur0(en[i]))+'</td><td>'+(vuoto?"–":eur0(sp[i]))+'</td><td class="'+(n<0?"neg":n>0?"pos":"")+'">'+(vuoto?"–":eur0(n))+'</td></tr>';
   }
   const TE = en.reduce((x,y)=>x+y,0), TS = sp.reduce((x,y)=>x+y,0), TN = TE-TS;
   tab += '</tbody><tfoot><tr><th>Anno</th><th>'+eur0(TE)+'</th><th>'+eur0(TS)+'</th><th class="'+(TN<0?"neg":TN>0?"pos":"")+'">'+eur0(TN)+'</th></tr></tfoot></table></div>';
-  $("ann").innerHTML = pivot("Spese per categoria", aggrCat(tx,t=>t.tipo==="SPESA"))
-    + pivot("Entrate per categoria", aggrCat(tx,isIn))
-    + '<h2><span>Andamento mensile</span></h2>' + grafico(en,sp) + tab;
+  $("ann").innerHTML = '<div class="cols"><div>'+pivot("Spese per categoria", aggrCat(tx,t=>t.tipo==="SPESA"))+'</div><div>'+pivot("Entrate per categoria", aggrCat(tx,isIn))+'</div></div>'
+    + '<h2><span>Andamento mensile</span></h2><div class="cols"><div>'+grafico(en,sp)+'</div><div>'+tab+'</div></div>';
 }
 
 // ===== FORM TRANSAZIONE =====
