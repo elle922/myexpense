@@ -158,7 +158,7 @@ select,.chip{border:0;box-shadow:0 1px 2px rgba(0,0,0,.06)}
     <div class="box sal"><small>Saldo</small><b id="tSal">€ 0,00</b></div>
   </section>
   <div class="box bud" id="bud" style="margin-bottom:24px"></div>
-  <div id="grp" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px"></div>
+  <div id="grp" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:24px"></div>
   <h2><span>Transazioni</span><span id="n"></span></h2>
   <div id="lista"><div class="msg">Caricamento…</div></div>
 </div>
@@ -264,13 +264,13 @@ const TIPO_ENTRATA = "ENTRATA";
 const CAT = {
   SPESA:["Spese Fisse","Ristorante","Uscite","Shopping","Trasporti","Hobby","Casa","Regali","Vacanza","Salute","Altre Spese"],
   ENTRATA:["Stipendio","Regali","Altre Entrate"],
-  RISPARMI:[""]
+  RISPARMI:["Investimenti"]
 };
 const MESI = ["gennaio","febbraio","marzo","aprile","maggio","giugno","luglio","agosto","settembre","ottobre","novembre","dicembre"];
 const ICONE = {
   "spese fisse":"📌",ristorante:"🍝",uscite:"🍻",shopping:"🛍️",trasporti:"🚇",
   hobby:"🎨",casa:"🏠",regali:"🎁",vacanza:"🏖️",salute:"💊","altre spese":"📦",
-  stipendio:"💼","altre entrate":"💰"
+  stipendio:"💼","altre entrate":"💰",investimenti:"📈"
 };
 
 const CATEGORIA_COLORI = {
@@ -286,7 +286,8 @@ const CATEGORIA_COLORI = {
   "salute": { bg: "rgba(5, 150, 105, 0.12)", border: "#059669" },
   "altre spese": { bg: "rgba(113, 113, 122, 0.12)", border: "#71717a" },
   "stipendio": { bg: "rgba(42, 157, 111, 0.12)", border: "#2a9d6f" },
-  "altre entrate": { bg: "rgba(42, 157, 111, 0.12)", border: "#2a9d6f" }
+  "altre entrate": { bg: "rgba(42, 157, 111, 0.12)", border: "#2a9d6f" },
+  "investimenti": { bg: "rgba(14, 165, 233, 0.12)", border: "#0ea5e9" }
 };
 
 function getCatStyle(c) {
@@ -353,7 +354,7 @@ function render(){
   const per = dati.filter(t=>t.anno===A && (!M||mn(t)===M));
   renderBudget(per);
   renderGruppi(per);
-  const cats = CAT.SPESA;
+  const cats = [...new Set([...CAT.SPESA,"Investimenti","Stipendio","Altre Entrate"])];
   [...C].forEach(c=>{ if(!cats.includes(c)) C.delete(c); });
   $("chips").innerHTML = cats.map(c=>'<button class="chip'+(C.has(c)?' on':'')+'" data-c="'+esc(c)+'">'+icona(c)+' '+esc(c||"Senza categoria")+'</button>').join("");
   const tx = per.filter(t=>!C.size||C.has(t.categoria)).sort((a,b)=>b.ts.localeCompare(a.ts));
@@ -730,30 +731,40 @@ let SAV_PCT = 20;
 try{ const b0 = JSON.parse(localStorage.getItem("spese_budget")||"null"); if(b0 && b0.pct>=0 && b0.pct<100) SAV_PCT = b0.pct; }catch(e){}
 const pctN = v => String(v).replace(".",",")+"%";
 
+const e0=v=>eur0(v)+" €";
 const GRUPPI=[
   {nome:"Necessità",pct:50,cats:["spese fisse","casa","salute","trasporti"]},
   {nome:"Desideri",pct:30,cats:["ristorante","uscite","shopping","regali"]}
 ];
+function boxGruppo(nome,perc,tgt,valore,budget,col,stato,statoCol){
+  return '<div class="box bud" style="padding:12px;min-width:0">'
+    +'<div class="bud-h"><span>'+nome+'</span></div>'
+    +'<div style="font-size:11.5px;color:var(--mu);margin-top:2px">'+perc+'% di '+tgt+'%</div>'
+    +'<div class="big" style="font-size:16px;margin-top:8px;white-space:nowrap">'+e0(valore)+'</div>'
+    +'<div style="font-size:11.5px;color:var(--mu);margin-top:2px;white-space:nowrap">di '+e0(budget)+'</div>'
+    +'<div class="bpb" style="margin:10px 0 8px"><i style="width:'+Math.min(100,budget>0?valore/budget*100:0).toFixed(1)+'%;background:'+col+'"></i></div>'
+    +'<div style="font-size:11.5px;font-weight:700;color:'+statoCol+'">'+stato+'</div></div>';
+}
 function renderGruppi(per){
   const box=document.getElementById("grp");
   const en=per.filter(isIn).reduce((x,t)=>x+t.importo,0);
   const spese=per.filter(t=>t.tipo==="SPESA");
   if(!en){box.innerHTML='<div class="box" style="grid-column:1/-1;font-size:13px;color:var(--mu)">Nessuna entrata nel periodo: le percentuali si calcolano sulle entrate.</div>';return;}
-  let html="";
-  let assegnate=0;
+  let html="", assegnate=0;
   GRUPPI.forEach(g=>{
     const usato=spese.filter(t=>g.cats.includes(String(t.categoria||"").toLowerCase().trim())).reduce((x,t)=>x+t.importo,0);
     assegnate+=usato;
     const budget=en*g.pct/100, left=budget-usato;
-    const bar=Math.min(100,usato/budget*100);
     const col=usato>budget?"var(--out)":usato>budget*.8?"#f59e0b":"var(--in)";
-    html+='<div class="box bud" style="padding:14px">'
-      +'<div class="bud-h"><span>'+g.nome+'</span><span>'+(usato/en*100).toFixed(0)+'% / '+g.pct+'%</span></div>'
-      +'<div class="big" style="font-size:18px;margin-top:8px">'+eur(usato)+'</div>'
-      +'<div style="font-size:12px;color:var(--mu);margin-top:2px">di '+eur(budget)+'</div>'
-      +'<div class="bpb" style="margin:10px 0 8px"><i style="width:'+bar.toFixed(1)+'%;background:'+col+'"></i></div>'
-      +'<div style="font-size:12px;font-weight:700;color:'+(left<0?"var(--out)":"var(--in)")+'">'+(left<0?"Sforato di "+eur(-left):"Restano "+eur(left))+'</div></div>';
+    html+=boxGruppo(g.nome,(usato/en*100).toFixed(0),g.pct,usato,budget,col,
+      left<0?"Sforato di "+e0(-left):"Restano "+e0(left), left<0?"var(--out)":"var(--in)");
   });
+  const risp=per.filter(t=>t.tipo==="RISPARMI").reduce((x,t)=>x+t.importo,0);
+  const tgt=en*SAV_PCT/100, mancano=tgt-risp;
+  const AZ="#0ea5e9", colR=risp>=tgt?"var(--in)":AZ;
+  html+=boxGruppo("Risparmi",(risp/en*100).toFixed(0),String(SAV_PCT).replace(".",","),risp,tgt,colR,
+    mancano>0?"Mancano "+e0(mancano):"Obiettivo raggiunto"+(mancano<0?" (+"+e0(-mancano)+")":""),
+    mancano>0?AZ:"var(--in)");
   const altro=spese.reduce((x,t)=>x+t.importo,0)-assegnate;
   if(altro>0.005) html+='<div style="grid-column:1/-1;font-size:12px;color:var(--mu);display:flex;justify-content:space-between;padding:0 4px"><span>Altre categorie (Hobby, Vacanza, Altre Spese...)</span><span>'+eur(altro)+'</span></div>';
   box.innerHTML=html;
