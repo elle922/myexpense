@@ -158,6 +158,7 @@ select,.chip{border:0;box-shadow:0 1px 2px rgba(0,0,0,.06)}
     <div class="box sal"><small>Saldo</small><b id="tSal">€ 0,00</b></div>
   </section>
   <div class="box bud" id="bud" style="margin-bottom:24px"></div>
+  <div class="box bud" id="grp" style="margin-bottom:24px"></div>
   <h2><span>Transazioni</span><span id="n"></span></h2>
   <div id="lista"><div class="msg">Caricamento…</div></div>
 </div>
@@ -351,6 +352,7 @@ function riga(t, sub){
 function render(){
   const per = dati.filter(t=>t.anno===A && (!M||mn(t)===M));
   renderBudget(per);
+  renderGruppi(per);
   const cats = CAT.SPESA;
   [...C].forEach(c=>{ if(!cats.includes(c)) C.delete(c); });
   $("chips").innerHTML = cats.map(c=>'<button class="chip'+(C.has(c)?' on':'')+'" data-c="'+esc(c)+'">'+icona(c)+' '+esc(c||"Senza categoria")+'</button>').join("");
@@ -727,6 +729,33 @@ document.querySelectorAll(".nav button").forEach(b => b.onclick = () => {
 let SAV_PCT = 20;
 try{ const b0 = JSON.parse(localStorage.getItem("spese_budget")||"null"); if(b0 && b0.pct>=0 && b0.pct<100) SAV_PCT = b0.pct; }catch(e){}
 const pctN = v => String(v).replace(".",",")+"%";
+
+const GRUPPI=[
+  {nome:"Necessità",pct:50,cats:["spese fisse","casa","salute","trasporti"]},
+  {nome:"Desideri",pct:30,cats:["ristorante","uscite","shopping","regali"]}
+];
+function renderGruppi(per){
+  const box=document.getElementById("grp");
+  const en=per.filter(isIn).reduce((x,t)=>x+t.importo,0);
+  const spese=per.filter(t=>t.tipo==="SPESA");
+  if(!en){box.innerHTML='<div class="row"><span>Nessuna entrata nel periodo: le percentuali si calcolano sulle entrate.</span></div>';return;}
+  let html='<div class="bud-h"><span>Regola 50/30/20</span></div>';
+  let assegnate=0;
+  GRUPPI.forEach(g=>{
+    const usato=spese.filter(t=>g.cats.includes(String(t.categoria||"").toLowerCase().trim())).reduce((x,t)=>x+t.importo,0);
+    assegnate+=usato;
+    const budget=en*g.pct/100, left=budget-usato;
+    const bar=Math.min(100,usato/budget*100);
+    const col=usato>budget?"var(--out)":usato>budget*.8?"#f59e0b":"var(--in)";
+    html+='<div style="margin-top:16px"><div class="bud-h"><span>'+g.nome+'</span><span>'+(usato/en*100).toFixed(0)+'% / '+g.pct+'%</span></div>'
+      +'<div class="big">'+eur(usato)+' <span>di '+eur(budget)+'</span></div>'
+      +'<div class="bpb"><i style="width:'+bar.toFixed(1)+'%;background:'+col+'"></i></div>'
+      +'<div class="row"><span style="color:'+(left<0?"var(--out)":"var(--in)")+';font-weight:700">'+(left<0?"Sforato di "+eur(-left):"Restano "+eur(left))+'</span></div></div>';
+  });
+  const altro=spese.reduce((x,t)=>x+t.importo,0)-assegnate;
+  if(altro>0.005) html+='<div class="row" style="margin-top:14px"><span>Altre categorie (Hobby, Vacanza, Altre Spese...)</span><span>'+eur(altro)+'</span></div>';
+  box.innerHTML=html;
+}
 function renderBudget(per){
   const sp = per.filter(t=>t.tipo==="SPESA").reduce((x,t)=>x+t.importo,0);
   const en = per.filter(isIn).reduce((x,t)=>x+t.importo,0);
