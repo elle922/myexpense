@@ -306,9 +306,12 @@ const mn = t => parseInt(t.mese,10);
 const pct = v => (v>=10 ? v.toFixed(0) : v.toFixed(1)).replace(".",",")+"%";
 const sgn = n => (n>0?"+":n<0?"−":"")+eur(Math.abs(n));
 const GIORNO_CAMBIO_MESE = 26; // stessa regola dello script: dal 26 in poi si conta nel mese successivo
+// eccezioni per un mese specifico ("AAAA-MM": giorno), per esempio quando lo stipendio arriva prima del solito
+const GIORNO_CAMBIO_ECCEZIONI = { "2026-12": 19 };
+const giornoCambio = (a, m) => GIORNO_CAMBIO_ECCEZIONI[a+"-"+String(m).padStart(2,"0")] || GIORNO_CAMBIO_MESE;
 const competenzaOggi = () => {
   const n = new Date(); let a = n.getFullYear(), m = n.getMonth()+1;
-  if(n.getDate() >= GIORNO_CAMBIO_MESE){ m++; if(m>12){ m = 1; a++; } }
+  if(n.getDate() >= giornoCambio(a, m)){ m++; if(m>12){ m = 1; a++; } }
   return {a, m};
 };
 let dati = [], A = 0, M = 0, abbonamentiList = [];
